@@ -1,0 +1,16 @@
+{
+  "name": "licscan-cli",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Scan package manifests for license fields and flag copyleft identifiers.",
+  "author": "iptog",
+  "license": "MIT",
+  "bin": {
+    "licscan": "src/cli.ts"
+  },
+  "scripts": {
+    "scan": "node --experimental-strip-types src/cli.ts",
+    "test": "node --experimental-strip-types --test tests/"
+  }
+}
