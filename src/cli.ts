@@ -4,7 +4,7 @@ import { scan, type Finding } from "./license.ts";
 export interface Options {
   root: string;
   deny: string[];
-  format: "table" | "json";
+  format: "table" | "json" | "csv";
   maxDepth: number;
   help: boolean;
 }
@@ -12,11 +12,11 @@ export interface Options {
 export const DEFAULT_DENY = ["GPL-3.0", "AGPL-3.0"];
 
 const USAGE = [
-  "usage: licscan [root] [--deny <id>]... [--format table|json] [--max-depth <n>]",
+  "usage: licscan [root] [--deny <id>]... [--format table|json|csv] [--max-depth <n>]",
   "",
   "  root              directory to walk (default: .)",
   "  --deny <id>       add a denylist entry; repeatable",
-  "  --format <mode>   table or json (default: table)",
+  "  --format <mode>   table, json or csv (default: table)",
   "  --max-depth <n>   recursion limit (default: 6)",
 ].join("\n");
 
@@ -41,7 +41,9 @@ export function parseArgs(argv: readonly string[]): Options {
     }
     if (arg === "--format") {
       const value = requireValue(argv, index, arg);
-      if (value !== "table" && value !== "json") throw new Error(`unsupported format: ${value}`);
+      if (value !== "table" && value !== "json" && value !== "csv") {
+        throw new Error(`unsupported format: ${value}`);
+      }
       options.format = value;
       index += 1;
       continue;
@@ -57,6 +59,26 @@ export function parseArgs(argv: readonly string[]): Options {
     options.root = arg;
   }
   return options;
+}
+
+export function escapeCell(value: string): string {
+  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function toCsv(findings: readonly Finding[]): string {
+  const rows = ["file,name,license,denied,matched_rule"];
+  for (const finding of findings) {
+    rows.push(
+      [
+        escapeCell(finding.file),
+        escapeCell(finding.name),
+        escapeCell(finding.license),
+        finding.denied ? "yes" : "no",
+        escapeCell(finding.matchedRule ?? ""),
+      ].join(","),
+    );
+  }
+  return rows.join("\n");
 }
 
 export function renderTable(findings: readonly Finding[]): string[] {
@@ -89,6 +111,8 @@ export async function run(argv: readonly string[], out: (line: string) => void =
   const findings = await scan(options.root, options.deny, options.maxDepth);
   if (options.format === "json") {
     out(JSON.stringify(findings, null, 2));
+  } else if (options.format === "csv") {
+    out(toCsv(findings));
   } else {
     for (const line of renderTable(findings)) out(line);
   }
